@@ -1,0 +1,171 @@
+{
+ "allow_rename": 1,
+ "autoname": "format:{from_date}..{to_date}",
+ "creation": "2019-10-30 08:13:43.165137",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "from_date",
+  "to_date",
+  "column_head",
+  "company",
+  "currency",
+  "aggregated",
+  "debtors_only",
+  "exclude_zero_sum_txs",
+  "amended_from",
+  "section_transactions",
+  "references",
+  "sec_acc_bal",
+  "balances"
+ ],
+ "fields": [
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "From Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "To Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_head",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.aggregated==0",
+   "fieldname": "section_transactions",
+   "fieldtype": "Section Break",
+   "hidden": 1,
+   "label": "Transactions"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Abacus Export File",
+   "print_hide": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "references",
+   "fieldtype": "Table",
+   "label": "References",
+   "options": "Abacus Export File Reference",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "aggregated",
+   "fieldtype": "Check",
+   "label": "Aggregated"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.aggregated==0",
+   "fieldname": "debtors_only",
+   "fieldtype": "Check",
+   "label": "Debtors only"
+  },
+  {
+   "default": "0",
+   "depends_on": "eval:doc.aggregated==0",
+   "fieldname": "exclude_zero_sum_txs",
+   "fieldtype": "Check",
+   "label": "Exclude zero-sum invoices"
+  },
+  {
+   "fetch_from": "company.default_currency",
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "hidden": 1,
+   "label": "Currency",
+   "options": "Currency"
+  },
+  {
+   "depends_on": "eval:doc.aggregated==1",
+   "fieldname": "sec_acc_bal",
+   "fieldtype": "Section Break",
+   "label": "Account Balances"
+  },
+  {
+   "fieldname": "balances",
+   "fieldtype": "Table",
+   "label": "Balances",
+   "options": "Abacus Export File Account Balance",
+   "read_only": 1
+  }
+ ],
+ "is_submittable": 1,
+ "modified": "2024-05-16 10:14:22.268401",
+ "modified_by": "Administrator",
+ "module": "ERPNextSwiss",
+ "name": "Abacus Export File",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

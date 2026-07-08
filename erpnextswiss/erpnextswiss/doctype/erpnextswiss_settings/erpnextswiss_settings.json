@@ -1,0 +1,350 @@
+{
+ "creation": "2018-08-20 08:10:07.749974",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "default_customer",
+  "column_default_parties",
+  "default_supplier",
+  "section_payment_reminder",
+  "payment_reminder_auto_submit",
+  "no_reminder_on_credit_balance",
+  "reminder_min_threshold",
+  "column_payment_reminder",
+  "payment_reminder_charges",
+  "payment_reminder_level_blocking_period",
+  "section_automated_payments",
+  "planning_days",
+  "participant_number",
+  "column_automated_payments",
+  "banking_region",
+  "xml_version",
+  "enable_salary_payment",
+  "use_unidecode",
+  "validate_xml",
+  "section_bank_wizard",
+  "intermediate_account",
+  "column_bank_wizard",
+  "always_use_entry_transaction_type",
+  "auto_process_matches",
+  "numeric_only_debtor_matching",
+  "ignore_special_characters",
+  "debug_mode",
+  "iban_check_mandatory",
+  "bank_import_section",
+  "bankimport_table",
+  "invoice_code_line_scanning_section",
+  "scanning_default_item",
+  "scanning_default_positive_deviation_item",
+  "scanning_default_supplier",
+  "column_invoice_scanning",
+  "scanning_default_positive_deviation",
+  "scanning_default_negative_deviation",
+  "scanning_default_tax_rate",
+  "section_zefix",
+  "enable_zefix",
+  "column_zefix",
+  "zefix_user",
+  "zefix_pw",
+  "sec_invoicing",
+  "service_item",
+  "col_invoicing",
+  "invoice_method"
+ ],
+ "fields": [
+  {
+   "description": "Use this to define a default customer",
+   "fieldname": "default_customer",
+   "fieldtype": "Link",
+   "label": "Default Customer",
+   "options": "Customer"
+  },
+  {
+   "fieldname": "column_default_parties",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Use this to define a default supplier",
+   "fieldname": "default_supplier",
+   "fieldtype": "Link",
+   "label": "Default Supplier",
+   "options": "Supplier"
+  },
+  {
+   "fieldname": "section_payment_reminder",
+   "fieldtype": "Section Break",
+   "label": "Payment Reminder"
+  },
+  {
+   "default": "0",
+   "fieldname": "payment_reminder_auto_submit",
+   "fieldtype": "Check",
+   "label": "Auto Submit"
+  },
+  {
+   "fieldname": "column_payment_reminder",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "payment_reminder_charges",
+   "fieldtype": "Table",
+   "label": "Reminder Charges",
+   "options": "ERPNextSwiss Settings Payment Reminder Charge"
+  },
+  {
+   "fieldname": "section_automated_payments",
+   "fieldtype": "Section Break",
+   "label": "Automated Payments"
+  },
+  {
+   "default": "7",
+   "description": "Number of days the payment proposal will look ahead. Payments with a due date further ahead will not be proposed.",
+   "fieldname": "planning_days",
+   "fieldtype": "Int",
+   "label": "Planning Period (Days)"
+  },
+  {
+   "description": "SEPA Private ID",
+   "fieldname": "participant_number",
+   "fieldtype": "Data",
+   "label": "Participant Number"
+  },
+  {
+   "fieldname": "column_automated_payments",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "CH",
+   "fieldname": "banking_region",
+   "fieldtype": "Select",
+   "label": "Banking Region",
+   "options": "CH\nAT"
+  },
+  {
+   "fieldname": "section_bank_wizard",
+   "fieldtype": "Section Break",
+   "label": "Bank Wizard"
+  },
+  {
+   "fieldname": "intermediate_account",
+   "fieldtype": "Link",
+   "label": "Intermediate Account",
+   "options": "Account"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "bank_import_section",
+   "fieldtype": "Section Break",
+   "label": "Bank Import"
+  },
+  {
+   "fieldname": "bankimport_table",
+   "fieldtype": "Table",
+   "label": "Bank Settings",
+   "options": "BankImport Bank"
+  },
+  {
+   "default": "09",
+   "fieldname": "xml_version",
+   "fieldtype": "Select",
+   "label": "XML-Version",
+   "options": "09\n03\n05\n03CH02"
+  },
+  {
+   "fieldname": "invoice_code_line_scanning_section",
+   "fieldtype": "Section Break",
+   "label": "Invoice Code Line Scanning"
+  },
+  {
+   "fieldname": "scanning_default_item",
+   "fieldtype": "Link",
+   "label": "Default Item",
+   "options": "Item"
+  },
+  {
+   "fieldname": "scanning_default_positive_deviation_item",
+   "fieldtype": "Link",
+   "label": "Default Positive Deviation Item",
+   "options": "Item"
+  },
+  {
+   "fieldname": "scanning_default_supplier",
+   "fieldtype": "Link",
+   "label": "Default Supplier",
+   "options": "Supplier"
+  },
+  {
+   "default": "0",
+   "fieldname": "scanning_default_positive_deviation",
+   "fieldtype": "Check",
+   "label": "Add positive deviation as additional item"
+  },
+  {
+   "default": "0",
+   "fieldname": "scanning_default_negative_deviation",
+   "fieldtype": "Check",
+   "label": "Add negative deviation as discount"
+  },
+  {
+   "fieldname": "scanning_default_tax_rate",
+   "fieldtype": "Float",
+   "label": "Default Tax Rate"
+  },
+  {
+   "fieldname": "column_bank_wizard",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "always_use_entry_transaction_type",
+   "fieldtype": "Check",
+   "label": "Always use entry transaction type"
+  },
+  {
+   "default": "0",
+   "fieldname": "auto_process_matches",
+   "fieldtype": "Check",
+   "label": "Automatically process full matches"
+  },
+  {
+   "fieldname": "column_invoice_scanning",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "section_zefix",
+   "fieldtype": "Section Break",
+   "label": "Zefix"
+  },
+  {
+   "fieldname": "zefix_user",
+   "fieldtype": "Data",
+   "label": "User name"
+  },
+  {
+   "fieldname": "column_zefix",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "zefix_pw",
+   "fieldtype": "Password",
+   "label": "Password"
+  },
+  {
+   "default": "0",
+   "fieldname": "enable_zefix",
+   "fieldtype": "Check",
+   "label": "Enable Zefix"
+  },
+  {
+   "default": "0",
+   "fieldname": "enable_salary_payment",
+   "fieldtype": "Check",
+   "label": "Enable salary payment"
+  },
+  {
+   "fieldname": "payment_reminder_level_blocking_period",
+   "fieldtype": "Table",
+   "label": "Payment Reminder Level Blocking Period",
+   "options": "ERPNextSwiss Settings Payment Reminder Level Blocking Period"
+  },
+  {
+   "default": "0",
+   "description": "Uses only the numeric part of a sales invoice number for matching",
+   "fieldname": "numeric_only_debtor_matching",
+   "fieldtype": "Check",
+   "label": "Numeric-only debtor reference matching"
+  },
+  {
+   "fieldname": "sec_invoicing",
+   "fieldtype": "Section Break",
+   "label": "Invoicing"
+  },
+  {
+   "fieldname": "service_item",
+   "fieldtype": "Link",
+   "label": "Service Item",
+   "options": "Item"
+  },
+  {
+   "fieldname": "col_invoicing",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "hours",
+   "fieldname": "invoice_method",
+   "fieldtype": "Select",
+   "label": "Method",
+   "options": "hours\nbilling_hours"
+  },
+  {
+   "default": "0",
+   "fieldname": "debug_mode",
+   "fieldtype": "Check",
+   "label": "Debug Mode"
+  },
+  {
+   "default": "0",
+   "fieldname": "iban_check_mandatory",
+   "fieldtype": "Check",
+   "label": "IBAN check mandatory"
+  },
+  {
+   "default": "0",
+   "fieldname": "no_reminder_on_credit_balance",
+   "fieldtype": "Check",
+   "label": "No Reminder on Credit Balance"
+  },
+  {
+   "default": "0",
+   "fieldname": "ignore_special_characters",
+   "fieldtype": "Check",
+   "label": "Ignore special characters"
+  },
+  {
+   "default": "0",
+   "fieldname": "reminder_min_threshold",
+   "fieldtype": "Currency",
+   "label": "Reminder Minimum Threshold"
+  },
+  {
+   "default": "0",
+   "fieldname": "use_unidecode",
+   "fieldtype": "Check",
+   "label": "Use unidecoded formats"
+  },
+  {
+   "default": "0",
+   "fieldname": "validate_xml",
+   "fieldtype": "Check",
+   "label": "Validate XML"
+  }
+ ],
+ "issingle": 1,
+ "modified": "2025-07-29 17:45:35.384417",
+ "modified_by": "Administrator",
+ "module": "ERPNextSwiss",
+ "name": "ERPNextSwiss Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "role": "Accounts Manager",
+   "share": 1
+  }
+ ],
+ "quick_entry": 1,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}

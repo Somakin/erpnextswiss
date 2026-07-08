@@ -1,0 +1,69 @@
+{
+ "creation": "2021-04-20 10:51:05.516232",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "daily_hours",
+  "public_holidays",
+  "activity_type_determination",
+  "vacation_hours_based_on",
+  "leave_application_note"
+ ],
+ "fields": [
+  {
+   "fieldname": "daily_hours",
+   "fieldtype": "Table",
+   "label": "Daily Hours",
+   "options": "Daily Hours",
+   "reqd": 1
+  },
+  {
+   "fieldname": "public_holidays",
+   "fieldtype": "Table",
+   "label": "Public Holidays",
+   "options": "Public Holiday List"
+  },
+  {
+   "fieldname": "activity_type_determination",
+   "fieldtype": "Table",
+   "label": "Activity Type Determination",
+   "options": "Activity Type Determination"
+  },
+  {
+   "default": "Timesheet",
+   "fieldname": "vacation_hours_based_on",
+   "fieldtype": "Select",
+   "label": "Consideration of vacation hours based on",
+   "options": "Timesheet\nLeave Application"
+  },
+  {
+   "depends_on": "eval:doc.vacation_hours_based_on=='Leave Application'",
+   "fieldname": "leave_application_note",
+   "fieldtype": "HTML",
+   "options": "<p>Only Leave types that are not marked as 'Is Leave Without Pay' are included.</p>"
+  }
+ ],
+ "issingle": 1,
+ "modified": "2025-01-17 09:00:14.072818",
+ "modified_by": "Administrator",
+ "module": "ERPNextSwiss",
+ "name": "Worktime Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "quick_entry": 1,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "track_changes": 1
+}
