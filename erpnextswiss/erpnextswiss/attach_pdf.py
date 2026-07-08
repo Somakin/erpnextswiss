@@ -4,7 +4,6 @@
 # For license information, please see license.txt
 import frappe
 from frappe import _
-from frappe.core.doctype.file.file import create_new_folder
 from frappe.utils.file_manager import save_file
 import hashlib
 import time
@@ -52,10 +51,16 @@ def execute(doctype, name, title, lang=None, print_format=None, hashname=None, i
 def create_folder(folder, parent):
     """Make sure the folder exists and return it's name."""
     new_folder_name = "/".join([parent, folder])
-    
+
     if not frappe.db.exists("File", new_folder_name):
-        create_new_folder(folder, parent)
-    
+        file_doc = frappe.get_doc({
+            "doctype": "File",
+            "file_name": folder,
+            "folder": parent,
+            "is_folder": 1
+        })
+        file_doc.insert(ignore_permissions=True)
+
     return new_folder_name
 
 
