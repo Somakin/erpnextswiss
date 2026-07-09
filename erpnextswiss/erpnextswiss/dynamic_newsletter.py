@@ -2,7 +2,6 @@
 # Copyright (c) 2018-2019, libracore (https://www.libracore.com) and contributors
 # For license information, please see license.txt
 
-from frappe.email.queue import send
 import frappe
 from frappe.utils.background_jobs import enqueue
 from frappe import _
