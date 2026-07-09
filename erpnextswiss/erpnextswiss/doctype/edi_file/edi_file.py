@@ -116,15 +116,14 @@ class EDIFile(Document):
                     is_private=True
                 )
                 # send mail
-                send(
-                    recipients=frappe.get_value("EDI Connection", self.edi_connection, "email_recipient"), 
-                    subject=self.name, 
-                    message=self.name, 
-                    reference_doctype="EDI File", 
+                frappe.sendmail(
+                    recipients=frappe.get_value("EDI Connection", self.edi_connection, "email_recipient"),
+                    subject=self.name,
+                    message=self.name,
+                    reference_doctype="EDI File",
                     reference_name=self.name,
                     attachments=[{'fid': f.name}]
                 )
-                
             else:
                 frappe.log_error("No content found: {0}".format(self.name), "Transmit EDI File")
         return

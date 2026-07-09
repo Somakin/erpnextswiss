@@ -77,7 +77,7 @@ def send_dynamic_newsletter(newsletter):
                         except:
                             message = message
                         # send mail
-                        send(
+                            frappe.sendmail(
                             recipients=recipient.email,
                             sender=newsletter.send_from,
                             subject=subject,
