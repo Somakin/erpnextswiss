@@ -623,12 +623,13 @@ def create_payment_proposal(date=None, company=None, currency=None):
     # get all open expense claims
     sql_query = ("""SELECT `name`, 
                   `employee`, 
-                  `total_sanctioned_amount` AS `amount`,
+                  (`grand_total` - IFNULL(`total_amount_reimbursed`, 0)) AS `amount`,
                   `payable_account` 
                 FROM `tabExpense Claim`
                 WHERE `docstatus` = 1 
                   AND `status` = "Unpaid" 
                   AND `is_proposed` = 0
+                  AND (`grand_total` - IFNULL(`total_amount_reimbursed`, 0)) > 0
                   AND `company` = '{company}';""".format(company=company))
     expense_claims = frappe.db.sql(sql_query, as_dict=True)          
     expenses = []
