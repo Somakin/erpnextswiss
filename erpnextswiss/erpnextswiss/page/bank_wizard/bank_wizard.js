@@ -14,6 +14,7 @@ frappe.pages['bank_wizard'].on_page_load = function(wrapper) {
 
 frappe.bank_wizard = {
     start: 0,
+    processing: new Set(),
     make: function(page) {
         var me = frappe.bank_wizard;
         me.page = page;
@@ -28,6 +29,10 @@ frappe.bank_wizard = {
             
             // read the file 
             var file = document.getElementById("input_file").files[0];
+            if (!file) {
+                frappe.msgprint(__("Please select a file."));
+                return;
+            }
             if (file.name.toLowerCase().endsWith(".xml")) {
                 // this is an xml file
                 
@@ -216,6 +221,7 @@ frappe.bank_wizard = {
         let default_customer = document.getElementById("default_customer").value;
         let default_supplier = document.getElementById("default_supplier").value;
         message.transactions.forEach(function (transaction) {
+        const auto_candidates = [];
         // add generic payables/receivables handler
         let button = null;
         if (transaction.credit_debit == "DBIT") {
@@ -242,7 +248,7 @@ frappe.bank_wizard = {
                     frappe.bank_wizard.quick_payment_entry(payment, transaction.txid);
                 });
                 if (auto_process_matches === 1) {
-                    button.click();
+                    auto_candidates.push(button);
                 }
             }
             // quick match (purchase invoice)
@@ -268,7 +274,7 @@ frappe.bank_wizard = {
                     frappe.bank_wizard.quick_payment_entry(payment, transaction.txid);
                 });
                 if (auto_process_matches === 1) {
-                    button.click();
+                    auto_candidates.push(button);
                 }
             }
             // purchase invoice match
@@ -402,7 +408,7 @@ frappe.bank_wizard = {
                     frappe.bank_wizard.quick_payment_entry(payment, transaction.txid);
                 });
                 if (auto_process_matches === 1) {
-                    button.click();
+                    auto_candidates.push(button);
                 }
             }
         } else {
@@ -429,7 +435,7 @@ frappe.bank_wizard = {
                     frappe.bank_wizard.quick_payment_entry(payment, transaction.txid);
                 });
                 if (auto_process_matches === 1) {
-                    button.click();
+                    auto_candidates.push(button);
                 }
             }
             // sales invoice match
@@ -520,7 +526,7 @@ frappe.bank_wizard = {
                     frappe.bank_wizard.quick_payment_entry(payment, transaction.txid);
                 });
                 if (auto_process_matches === 1) {
-                    button.click();
+                    auto_candidates.push(button);
                 }
             }
         }
@@ -550,35 +556,56 @@ frappe.bank_wizard = {
                     frappe.bank_wizard.create_payment_entry(payment, transaction.txid);
                 });
             }
+        // Do not automatically fire several buttons for the same bank transaction.
+        if (auto_process_matches === 1) {
+            if (auto_candidates.length === 1) {
+                auto_candidates[0].click();
+            } else if (auto_candidates.length > 1) {
+                console.warn('Bank Wizard: multiple automatic matches; manual review required', transaction.txid);
+            }
+        }
         }); 
     },
     create_payment_entry: function(payment, txid) {
+        if (frappe.bank_wizard.processing.has(txid)) return;
+        frappe.bank_wizard.processing.add(txid);
         frappe.call({
             method: "erpnextswiss.erpnextswiss.page.bank_wizard.bank_wizard.make_payment_entry",
             args: payment,
-            callback: function(r)
-            {
-                // open new record in a separate tab
+            callback: function(r) {
+                frappe.bank_wizard.processing.delete(txid);
+                if (!r.message || !r.message.link) return;
                 window.open(r.message.link, '_blank');
                 frappe.bank_wizard.close_entry(txid);
+            },
+            error: function() {
+                frappe.bank_wizard.processing.delete(txid);
+                const row = document.getElementById("row-transaction-" + txid);
+                if (row) row.querySelectorAll("button").forEach(btn => btn.disabled = false);
             }
-        });    
+        });
     },
     close_entry: function(txid) {
-        // close the entry in the list
         var table_row = document.getElementById("row-transaction-" + txid);
-        table_row.classList.add("hidden");    
+        if (table_row) table_row.classList.add("hidden");
     },
     quick_payment_entry: function(payment, txid) {
+        if (frappe.bank_wizard.processing.has(txid)) return;
+        frappe.bank_wizard.processing.add(txid);
         frappe.call({
-            'method': "erpnextswiss.erpnextswiss.page.bank_wizard.bank_wizard.make_payment_entry",
-            'args': payment,
-            'callback': function(r)
-            {
-                // show alert
-                frappe.show_alert( __("Transaction matched") );
+            method: "erpnextswiss.erpnextswiss.page.bank_wizard.bank_wizard.make_payment_entry",
+            args: payment,
+            callback: function(r) {
+                frappe.bank_wizard.processing.delete(txid);
+                if (!r.message || !r.message.payment_entry) return;
+                frappe.show_alert(__("Transaction matched"));
                 frappe.bank_wizard.close_entry(txid);
+            },
+            error: function() {
+                frappe.bank_wizard.processing.delete(txid);
+                const row = document.getElementById("row-transaction-" + txid);
+                if (row) row.querySelectorAll("button").forEach(btn => btn.disabled = false);
             }
-        });    
+        });
     }
 }

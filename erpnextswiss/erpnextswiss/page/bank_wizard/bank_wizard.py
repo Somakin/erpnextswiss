@@ -72,7 +72,7 @@ def get_unpaid_sales_invoices_by_customer(customer):
 # create a payment entry
 def create_payment_entry(date, to_account, received_amount, transaction_id, remarks, party_iban=None, auto_submit=False):
     # get default customer
-    default_customer = get_default_customer()
+    default_customer = _get_default_customer_name()
     if not frappe.db.exists('Payment Entry', {'reference_no': transaction_id}):
         # create new payment entry
         new_payment_entry = frappe.get_doc({
@@ -134,7 +134,7 @@ def assert_bool(param):
         result = True	
     return result  
 
-def get_default_customer():
+def _get_default_customer_name():
     default_customer = frappe.get_value("ERPNextSwiss Settings", "ERPNextSwiss Settings", "default_customer")
     if not default_customer:
         default_customer = "Guest"
@@ -772,200 +772,244 @@ def read_camt_transactions(transaction_entries, account, settings, debug=False, 
                     txns.append(new_txn)
 
     # check against bank wizard patterns
-    patterns = frappe.get_all("Bank Wizard Pattern", filters={'disabled': 0}, fields=['name', 'target_field', 'operator', 'value'])
-    if len(patterns) > 0:
-        FIELD_MAP = {
-            "Transaction Reference": "transaction_reference",
-            "Party Name": "party_name",
-            "Party Address": "party_address",
-            "Amount": "amount",
-            "Unallocated_amount": "unallocated_amount"
-        }
-        for txn in txns:
-            txn['unallocated_amount'] = flt(txn['amount']) - flt(txn['matched_amount'])
-            txn['amount'] = flt(txn['amount'])
-            for p in patterns:
-                frappe.log_error("{0}: {1}".format(p['value'], type(p['value'])))
-                try:
-                    if p['operator'] == "=":
-                        if (type(txn[FIELD_MAP[p['target_field']]]) == float and txn[FIELD_MAP[p['target_field']]] == flt(p['value'])) \
-                            or txn[FIELD_MAP[p['target_field']]] == p['value']:
-                        
-                            txn['pattern'] = p['name']
-                        break
-                    elif p['operator'] == "includes" and p['value'] in txn[FIELD_MAP[p['target_field']]]:
-                        txn['pattern'] = p['name']
-                        break
-                    elif p['operator'] == "&lt;" and type(txn[FIELD_MAP[p['target_field']]]) == float and flt(txn[FIELD_MAP[p['target_field']]]) < flt(p['value']):
-                        txn['pattern'] = p['name']
-                        break
-                except Exception as err:
-                    frappe.log_error( err , "Bank Wizard: Pattern Error")
-                
-                
+    patterns = frappe.get_all("Bank Wizard Pattern", filters={"disabled": 0},
+        fields=["name", "target_field", "operator", "value"])
+    field_map = {
+        "Transaction Reference": "transaction_reference", "Party Name": "party_name",
+        "Party Address": "party_address", "Amount": "amount",
+        "Unallocated_amount": "unallocated_amount",
+    }
+    for txn in txns:
+        txn["unallocated_amount"] = flt(txn["amount"]) - flt(txn.get("matched_amount"))
+        txn["amount"] = flt(txn["amount"])
+        for p in patterns:
+            try:
+                key = field_map[p["target_field"]]
+                value = txn.get(key)
+                expected = p["value"]
+                operator = p["operator"]
+                matches = False
+                if operator == "=":
+                    matches = (value == expected) or (
+                        isinstance(value, (int, float)) and flt(value) == flt(expected)
+                    )
+                elif operator == "includes":
+                    matches = bool(expected) and str(expected) in str(value or "")
+                elif operator in ("<", "&lt;") and isinstance(value, (int, float)):
+                    matches = flt(value) < flt(expected)
+                if matches:
+                    txn["pattern"] = p["name"]
+                    break
+            except Exception as err:
+                frappe.log_error(str(err), "Bank Wizard: Pattern Error")
+
     return txns
 
+def _bank_wizard_reference_names(references):
+    """Accept Frappe JSON/JS array arguments; never eval arbitrary text."""
+    if not references:
+        return []
+    if isinstance(references, str):
+        try:
+            references = json.loads(references)
+        except (ValueError, TypeError):
+            # Backward-compatible with the former ast.literal_eval format.
+            references = ast.literal_eval(references)
+    if not isinstance(references, (list, tuple)):
+        frappe.throw(_("Invalid payment references: expected a list."))
+    result = []
+    for ref in references:
+        if not isinstance(ref, str) or not ref.strip():
+            frappe.throw(_("Invalid invoice reference."))
+        if ref not in result:
+            result.append(ref)
+    return result
+
+
+def _bank_wizard_build_references(payment_entry, names, reference_type, party, company, payment_amount):
+    """Append validated allocations BEFORE the first Payment Entry insert.
+
+    Amounts are allocated sequentially, never more than the actual payment.
+    Non-company-currency allocations require a separate reviewed FX implementation.
+    """
+    remaining = flt(payment_amount, 2)
+    party_account = None
+    for name in names:
+        ref = frappe.get_doc(reference_type, name)
+        if ref.docstatus != 1 or ref.company != company:
+            frappe.throw(_("Reference {0} must be submitted and belong to this company.").format(name))
+
+        if reference_type == "Purchase Invoice":
+            reference_party, account = ref.supplier, ref.credit_to
+            outstanding = flt(ref.outstanding_amount, 2)
+            total = flt(ref.grand_total, 2)
+        elif reference_type == "Sales Invoice":
+            reference_party, account = ref.customer, ref.debit_to
+            outstanding = flt(ref.outstanding_amount, 2)
+            total = flt(ref.grand_total, 2)
+        else:  # Expense Claim
+            reference_party, account = ref.employee, ref.payable_account
+            outstanding = flt(ref.total_sanctioned_amount, 2)
+            total = outstanding
+
+        if reference_party != party:
+            frappe.throw(_("Reference {0} belongs to a different party.").format(name))
+        if not account:
+            frappe.throw(_("No payable/receivable account on reference {0}.").format(name))
+        if party_account and party_account != account:
+            frappe.throw(_("References on different party accounts must be paid separately."))
+        party_account = account
+
+        # Avoid silently misallocating invoice-currency amounts as CHF.
+        if reference_type != "Expense Claim":
+            account_currency = frappe.get_cached_value("Account", account, "account_currency")
+            if ref.currency != account_currency:
+                frappe.throw(_("Different invoice/account currencies on {0}: review manually.").format(name))
+
+        if outstanding <= 0:
+            frappe.throw(_("Reference {0} has no outstanding balance.").format(name))
+        allocated = min(outstanding, remaining)
+        if allocated <= 0:
+            frappe.throw(_("The payment is fully allocated before reference {0}.").format(name))
+        payment_entry.append("references", {
+            "reference_doctype": reference_type,
+            "reference_name": name,
+            "total_amount": total,
+            "outstanding_amount": outstanding,
+            "allocated_amount": allocated,
+        })
+        remaining = flt(remaining - allocated, 2)
+
+    if party_account:
+        if payment_entry.payment_type == "Pay":
+            payment_entry.paid_to = party_account
+        elif payment_entry.payment_type == "Receive":
+            payment_entry.paid_from = party_account
+    return remaining
+
+
 @frappe.whitelist()
-def make_payment_entry(amount, date, reference_no, paid_from=None, paid_to=None, type="Receive", 
+def make_payment_entry(amount, date, reference_no, paid_from=None, paid_to=None, type="Receive",
     party=None, party_type=None, references=None, remarks=None, auto_submit=False, exchange_rate=1,
     party_iban=None, company=None, pattern=None):
-    # assert list
-    if references:
-        references = ast.literal_eval(references)
-    if str(auto_submit) == "1":
-        auto_submit = True
-    reference_type = "Sales Invoice"
-    # find company
+    """Create a bank-wizard Payment Entry; only submit a balanced, reviewed result."""
+    refs = _bank_wizard_reference_names(references)
+    do_submit = str(auto_submit).lower() in ("1", "true", "yes")
+    if type not in ("Pay", "Receive", "Internal Transfer"):
+        frappe.throw(_("Unsupported payment type."))
     if not company:
-        if paid_from:
-            company = frappe.get_value("Account", paid_from, "company")
-        elif paid_to:
-            company = frappe.get_value("Account", paid_to, "company")
-    # prepare to verify exchange rates
-    company_currency = frappe.get_value("Company", company, "default_currency")
-    if type == "Receive":
-        account_currency = frappe.get_value("Account", paid_to, "account_currency")
-    else:
-        account_currency = frappe.get_value("Account", paid_from, "account_currency")
-    if account_currency != company_currency and exchange_rate == 1:
-        # re-evaluate exchange rate
-        exchange_rate = get_exchange_rate(from_currency=account_currency, to_currency=company_currency, transaction_date=date)
-    if type == "Receive":
-        # receive
-        payment_entry = frappe.get_doc({
-            'doctype': 'Payment Entry',
-            'payment_type': 'Receive',
-            'party_type': party_type,
-            'party': party,
-            'paid_to': paid_to,
-            'paid_amount': float(amount),
-            'received_amount': float(amount),
-            'reference_no': reference_no,
-            'reference_date': date,
-            'posting_date': date,
-            'remarks': remarks,
-            'camt_amount': float(amount),
-            'bank_account_no': party_iban,
-            'company': company,
-            'source_exchange_rate': exchange_rate,
-            'target_exchange_rate': exchange_rate
-        })
-    elif type == "Pay":
-        # pay
-        payment_entry = frappe.get_doc({
-            'doctype': 'Payment Entry',
-            'payment_type': 'Pay',
-            'party_type': party_type,
-            'party': party,
-            'paid_from': paid_from,
-            'paid_amount': float(amount),
-            'received_amount': float(amount),
-            'reference_no': reference_no,
-            'reference_date': date,
-            'posting_date': date,
-            'remarks': remarks,
-            'camt_amount': float(amount),
-            'bank_account_no': party_iban,
-            'company': company,
-            'source_exchange_rate': exchange_rate,
-            'target_exchange_rate': exchange_rate
-        })
-        if party_type == "Employee":
-            reference_type = "Expense Claim"
-        else:
-            reference_type = "Purchase Invoice"
-    else:
-        # internal transfer (against intermediate account)
-        payment_entry = frappe.get_doc({
-            'doctype': 'Payment Entry',
-            'payment_type': 'Internal Transfer',
-            'paid_from': paid_from,
-            'paid_to': paid_to,
-            'paid_amount': float(amount),
-            'received_amount': float(amount),
-            'reference_no': reference_no,
-            'reference_date': date,
-            'posting_date': date,
-            'remarks': remarks,
-            'camt_amount': float(amount),
-            'bank_account_no': party_iban,
-            'company': company,
-            'source_exchange_rate': exchange_rate,
-            'target_exchange_rate': exchange_rate
-        })
-    if party_type == "Employee":
-        payment_entry.paid_to = get_payable_account(company, employee=True)['account'] or paid_to         # note: at creation, this is ignored
-    new_entry = payment_entry.insert()
-    # add references after insert (otherwise they are overwritten)
-    if references:
-        for reference in references:
-            create_reference(new_entry.name, reference, reference_type)
-    # pattern matching
-    if pattern:
-        pattern_entry = frappe.get_doc("Payment Entry", new_entry.name) # include changes from reference
-        pattern_definition = frappe.get_doc("Bank Wizard Pattern", pattern)
-        amount = pattern_entry.unallocated_amount or pattern_entry.difference_amount
-        if pattern_entry.payment_type == "Receive":
-            amount = (-1) * amount
-        for deduction in pattern_definition.deductions:
-            if deduction.company == company:
-                pattern_entry.append("deductions", {
-                    'account': deduction.deduction_account,
-                    'cost_center': deduction.deduction_cost_center,
-                    'amount': amount
-                })
-            pattern_entry.save()
-            frappe.db.commit()
-            break
-    # automatically submit if enabled
-    if auto_submit:
-        matched_entry = frappe.get_doc("Payment Entry", new_entry.name) # include changes from reference
-        if matched_entry.difference_amount != 0:
-            # for auto-submit, we need to clear this out to the exchange account
-            exchange_account = frappe.get_cached_value("Company", matched_entry.company, "exchange_gain_loss_account")
-            cost_center = frappe.get_cached_value("Company", matched_entry.company, "round_off_cost_center")
-            matched_entry.append("deductions", {
-                'account': exchange_account,
-                'cost_center': cost_center,
-                'amount': matched_entry.difference_amount
-            })
-            matched_entry.save()
-        matched_entry.submit()
-        frappe.db.commit()
-    return {'link': get_url_to_form("Payment Entry", new_entry.name), 'payment_entry': new_entry.name}
+        bank_account = paid_from if type == "Pay" else paid_to
+        if type == "Internal Transfer":
+            bank_account = paid_from or paid_to
+        company = frappe.get_value("Account", bank_account, "company") if bank_account else None
+    if not company:
+        frappe.throw(_("Select a company and bank account first."))
+    if not reference_no:
+        frappe.throw(_("Bank transaction reference is required."))
+    duplicate_filters = {
+        "reference_no": reference_no, "company": company, "docstatus": ["<", 2]
+    }
+    if type == "Pay" and paid_from:
+        duplicate_filters["paid_from"] = paid_from
+    elif type == "Receive" and paid_to:
+        duplicate_filters["paid_to"] = paid_to
+    elif type == "Internal Transfer" and paid_from and paid_to:
+        duplicate_filters.update({"paid_from": paid_from, "paid_to": paid_to})
+    if frappe.db.exists("Payment Entry", duplicate_filters):
+        frappe.throw(_("This bank transaction has already been processed."))
 
-# creates the reference record in a payment entry
-def create_reference(payment_entry, invoice_reference, invoice_type="Sales Invoice"):
-    # create a new payment entry reference
-    reference_entry = frappe.get_doc({"doctype": "Payment Entry Reference"})
-    reference_entry.parent = payment_entry
-    reference_entry.parentfield = "references"
-    reference_entry.parenttype = "Payment Entry"
-    reference_entry.reference_doctype = invoice_type
-    reference_entry.reference_name = invoice_reference
-    if "Invoice" in invoice_type:
-        reference_entry.total_amount = frappe.get_value(invoice_type, invoice_reference, "base_grand_total")
-        reference_entry.outstanding_amount = frappe.get_value(invoice_type, invoice_reference, "outstanding_amount")
-        paid_amount = frappe.get_value("Payment Entry", payment_entry, "paid_amount")
-        if paid_amount > reference_entry.outstanding_amount:
-            reference_entry.allocated_amount = reference_entry.outstanding_amount
-        else:
-            reference_entry.allocated_amount = paid_amount
-    else:
-        # expense claim:
-        reference_entry.total_amount = frappe.get_value(invoice_type, invoice_reference, "total_claimed_amount")
-        reference_entry.outstanding_amount = reference_entry.total_amount
-        paid_amount = frappe.get_value("Payment Entry", payment_entry, "paid_amount")
-        if paid_amount > reference_entry.outstanding_amount:
-            reference_entry.allocated_amount = reference_entry.outstanding_amount
-        else:
-            reference_entry.allocated_amount = paid_amount
-    reference_entry.insert();
-    # update unallocated amount
-    payment_record = frappe.get_doc("Payment Entry", payment_entry)
-    payment_record.unallocated_amount -= reference_entry.allocated_amount
-    payment_record.save()
-    return
+    amount = flt(amount, 2)
+    if amount <= 0:
+        frappe.throw(_("Payment amount must be positive."))
+    if type != "Internal Transfer" and (not party_type or not party):
+        frappe.throw(_("A valid party is required for a supplier/customer payment."))
+    if type == "Internal Transfer" and refs:
+        frappe.throw(_("An internal transfer cannot allocate invoices."))
+
+    company_currency = frappe.get_value("Company", company, "default_currency")
+    bank_account = paid_to if type == "Receive" else paid_from
+    bank_currency = frappe.get_value("Account", bank_account, "account_currency") if bank_account else None
+    if not bank_currency:
+        frappe.throw(_("A valid bank account is required."))
+    if bank_currency != company_currency:
+        # Keep foreign-currency transactions from being auto-posted with unverified allocations.
+        if refs:
+            frappe.throw(_("Foreign-currency invoice matching requires manual review."))
+        if flt(exchange_rate) == 1:
+            exchange_rate = get_exchange_rate(
+                from_currency=bank_currency, to_currency=company_currency, transaction_date=date
+            )
+
+    values = {
+        "doctype": "Payment Entry",
+        "payment_type": type,
+        "party_type": party_type if type != "Internal Transfer" else None,
+        "party": party if type != "Internal Transfer" else None,
+        "paid_from": paid_from,
+        "paid_to": paid_to,
+        "paid_amount": amount,
+        "received_amount": amount,
+        "reference_no": reference_no,
+        "reference_date": date,
+        "posting_date": date,
+        "remarks": remarks,
+        "camt_amount": amount,
+        "bank_account_no": party_iban,
+        "company": company,
+        "source_exchange_rate": flt(exchange_rate),
+        "target_exchange_rate": flt(exchange_rate),
+    }
+    payment_entry = frappe.get_doc(values)
+
+    if type == "Pay" and party_type == "Employee" and not refs:
+        payment_entry.paid_to = get_payable_account(company, employee=True)["account"] or paid_to
+
+    unallocated = amount
+    if refs:
+        reference_type = (
+            "Sales Invoice" if type == "Receive" else
+            "Expense Claim" if party_type == "Employee" else "Purchase Invoice"
+        )
+        unallocated = _bank_wizard_build_references(
+            payment_entry, refs, reference_type, party, company, amount
+        )
+        if do_submit and unallocated:
+            frappe.throw(_("Automatic posting blocked: payment is not fully allocated."))
+
+    # A payment without invoice references can be a genuine advance, but should not
+    # be booked automatically by the bank wizard.
+    if do_submit and not refs:
+        frappe.throw(_("Automatic posting without an invoice match is disabled."))
+
+    entry = payment_entry.insert()
+
+    if pattern:
+        definition = frappe.get_doc("Bank Wizard Pattern", pattern)
+        for deduction in definition.deductions:
+            if deduction.company == company:
+                # Preserves existing pattern sign logic; verify each pattern in DEV.
+                amount_to_deduct = flt(entry.unallocated_amount or entry.difference_amount)
+                if entry.payment_type == "Receive":
+                    amount_to_deduct *= -1
+                entry.append("deductions", {
+                    "account": deduction.deduction_account,
+                    "cost_center": deduction.deduction_cost_center,
+                    "amount": amount_to_deduct,
+                })
+                entry.save()
+                break
+
+    if do_submit:
+        entry.reload()
+        if abs(flt(entry.difference_amount, 2)) > 0.005:
+            frappe.throw(_("Automatic posting blocked: payment has an unexplained difference."))
+        entry.submit()
+
+    # No manual commit: Frappe controls the request transaction and rollback.
+    return {
+        "link": get_url_to_form("Payment Entry", entry.name),
+        "payment_entry": entry.name,
+    }
 
 def get_numeric_only_reference(s):
     n = ""
